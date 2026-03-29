@@ -35,13 +35,47 @@ export default function DocumentsPage() {
   const [form, setForm] = useState<DocumentItem>(emptyForm);
   const [tagsInput, setTagsInput] = useState("");
   const [editingDocumentId, setEditingDocumentId] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const loadDocuments = async () => {
     try {
       const res = await api.get("/documents");
+      console.log("Document item:", res.data);
       setDocuments(res.data);
     } catch (error) {
       console.error("Failed to load documents:", error);
+    }
+  };
+
+  const handleFileUpload = async () => {
+    if (!selectedFile) return;
+
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+
+    try {
+      setUploading(true);
+
+      const res = await api.post("/documents/files/upload", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      const fileUrl = res.data.fileUrl;
+
+      setForm((prev) => ({
+        ...prev,
+        fileUrl,
+      }));
+
+      alert("File uploaded successfully!");
+    } catch (error) {
+      console.error("Upload failed:", error);
+      alert("File upload failed");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -57,6 +91,11 @@ export default function DocumentsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!form.fileUrl) {
+      alert("Please upload a file first");
+      return;
+    }
 
     const payload = {
       ...form,
@@ -179,14 +218,28 @@ export default function DocumentsPage() {
             className="rounded-lg border border-slate-200 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
 
-          <input
-            type="url"
-            placeholder="File URL"
-            value={form.fileUrl}
-            onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
-            className="rounded-lg border border-slate-200 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-            required
-          />
+          <div className="space-y-2">
+            <input
+              type="file"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="rounded-lg border border-slate-200 px-4 py-2"
+            />
+
+            <button
+              type="button"
+              onClick={handleFileUpload}
+              disabled={!selectedFile || uploading}
+              className="w-full rounded-lg bg-sky-500 py-2 text-white hover:bg-sky-600 disabled:opacity-50"
+            >
+              {uploading ? "Uploading..." : "Upload File"}
+            </button>
+
+            {form.fileUrl && (
+              <p className="text-xs text-green-600 break-all">
+                Uploaded: {form.fileUrl}
+              </p>
+            )}
+          </div>
 
           <input
             type="number"
